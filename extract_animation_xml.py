@@ -101,6 +101,53 @@ def main():
                         out.write("-" * 90 + "\n\n")
                         out.write(pretty_xml(archive.read(rels_name)))
 
+                # SmartArt хранится отдельно от XML слайдов в ppt/diagrams.
+                # Выгружаем XML диаграмм и связи, чтобы проследить изображения.
+                diagram_files = sorted(
+                    (
+                        name for name in names
+                        if name.startswith("ppt/diagrams/")
+                        and (name.endswith(".xml") or name.endswith(".rels"))
+                    ),
+                    key=natural_key,
+                )
+                out.write("\\n\\n")
+                out.write("=" * 90 + "\\n")
+                out.write(f"ФАЙЛЫ SMARTART (ppt/diagrams): {len(diagram_files)}\\n")
+                out.write("=" * 90 + "\\n")
+                for diagram_name in diagram_files:
+                    out.write("\\n\\n")
+                    out.write("#" * 90 + "\\n")
+                    out.write(f"SMARTART: {diagram_name}\\n")
+                    out.write("#" * 90 + "\\n\\n")
+                    out.write(pretty_xml(archive.read(diagram_name)))
+
+                # Перечень медиафайлов нужен, чтобы проверить, какие изображения
+                # присутствуют в PPTX и на какие из них ссылаются rels SmartArt.
+                media_files = sorted(
+                    (
+                        name for name in names
+                        if name.startswith("ppt/media/") and not name.endswith("/")
+                    ),
+                    key=natural_key,
+                )
+                out.write("\\n\\n")
+                out.write("=" * 90 + "\\n")
+                out.write(f"МЕДИАФАЙЛЫ (ppt/media): {len(media_files)}\\n")
+                out.write("=" * 90 + "\\n")
+                for media_name in media_files:
+                    info = archive.getinfo(media_name)
+                    out.write(f"{media_name} | {info.file_size} байт\\n")
+
+                # Типы содержимого помогут определить формат частей SmartArt.
+                content_types_name = "[Content_Types].xml"
+                if content_types_name in names:
+                    out.write("\\n\\n")
+                    out.write("#" * 90 + "\\n")
+                    out.write(f"ТИПЫ СОДЕРЖИМОГО: {content_types_name}\\n")
+                    out.write("#" * 90 + "\\n\\n")
+                    out.write(pretty_xml(archive.read(content_types_name)))
+
                 # Общая схема и список слайдов могут помочь сопоставить
                 # внутренние номера слайдов и их порядок в презентации.
                 for extra_name in (
